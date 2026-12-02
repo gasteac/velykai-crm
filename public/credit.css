@@ -1,0 +1,67 @@
+.site-credit {
+  --ember: #ff4d14;
+  --bone: #ece7dc;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: clamp(40px, 4vw, 64px);
+  min-height: 56px;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 0.875rem;
+}
+
+.site-credit canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.site-credit a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+
+.site-credit svg {
+  display: block;
+  width: auto;
+  height: 20px;
+  overflow: hidden;
+}
+
+.velyk-letter {
+  transition: transform 0.7s cubic-bezier(0.76, 0, 0.18, 1);
+}
+
+.velyk-letter[data-tone='bone'] path:first-child,
+.velyk-letter[data-tone='ember'] path:last-child {
+  fill: var(--bone);
+}
+
+.velyk-letter[data-tone='ember'] path:first-child,
+.velyk-letter[data-tone='bone'] path:last-child {
+  fill: var(--ember);
+}
+
+.site-credit svg g:nth-child(2) > .velyk-letter { transition-delay: 0.05s; }
+.site-credit svg g:nth-child(3) > .velyk-letter { transition-delay: 0.1s; }
+.site-credit svg g:nth-child(4) > .velyk-letter { transition-delay: 0.15s; }
+.site-credit svg g:nth-child(5) > .velyk-letter { transition-delay: 0.2s; }
+.site-credit svg g:nth-child(6) > .velyk-letter { transition-delay: 0.25s; }
+.site-credit svg g:nth-child(7) > .velyk-letter { transition-delay: 0.3s; }
+
+.site-credit a:is(:hover, :focus-visible) .velyk-letter,
+.site-credit.is-lit .velyk-letter {
+  transform: translateY(-980px);
+}
+
+.site-credit :focus-visible {
+  outline-color: var(--ember);
+}

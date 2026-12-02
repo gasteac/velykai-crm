@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Velyk CRM soporte - datos multi-tenant, agente en Bedrock y API publica del chat.
+Parameters:
+  ModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+  FoundationModel:
+    Type: String
+    Default: amazon.nova-2-lite-v1:0
+Resources:
+  SupportTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: velyk-crm-soporte
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: gsi1
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: gsi1sk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags:
+        - { Key: cliente, Value: velyk }
+
+  AgentLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/velyk-crm-agente
+      RetentionInDays: 14
+      Tags:
+        - { Key: cliente, Value: velyk }
+
+  AgentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref AWS::AccountId }
+      Policies:
+        - PolicyName: agente
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub '${AgentLogs.Arn}:*'
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query]
+                Resource: [!GetAtt SupportTable.Arn, !Sub '${SupportTable.Arn}/index/gsi1']
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub 'arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${ModelId}'
+                  - !Sub 'arn:aws:bedrock:*::foundation-model/${FoundationModel}'
+      Tags:
+        - { Key: cliente, Value: velyk }
+
+  AgentFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: AgentLogs
+    Properties:
+      FunctionName: velyk-crm-agente
+      Description: Agente de atencion multi-tenant de Velyk CRM con Bedrock Converse.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 29
+      Role: !GetAtt AgentRole.Arn
+      # El codigo real se sube con scripts/deploy.mjs (update-function-code).
+      Code:
+        ZipFile: "exports.handler = async () => ({ statusCode: 503, body: 'sin desplegar' });"
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SupportTable
+          MODEL_ID: !Ref ModelId
+      Tags:
+        - { Key: cliente, Value: velyk }
+
+  ChatApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: velyk-crm-chat
+      ProtocolType: HTTP
+      Tags: { cliente: velyk }
+  ChatIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref ChatApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt AgentFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 29000
+  ChatRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: POST /v1/tenants/{tenantId}/chat
+      Target: !Sub 'integrations/${ChatIntegration}'
+  ChatPreflight:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: OPTIONS /v1/tenants/{tenantId}/chat
+      Target: !Sub 'integrations/${ChatIntegration}'
+  ChatStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [ChatRoute, ChatPreflight]
+    Properties:
+      ApiId: !Ref ChatApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      Tags: { cliente: velyk }
+  GatewayInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AgentFunction
+      Principal: apigateway.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${ChatApi}/$default/*/v1/tenants/*'
+Outputs:
+  TableName:
+    Value: !Ref SupportTable
+  FunctionName:
+    Value: !Ref AgentFunction
+  ChatEndpoint:
+    Value: !Sub '${ChatApi.ApiEndpoint}/v1/tenants/{tenantId}/chat'
