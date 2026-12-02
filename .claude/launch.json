@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "velyk-crm",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.mjs"],
+      "env": { "PORT": "4179" },
+      "port": 4179,
+      "url": "http://127.0.0.1:4179"
+    }
+  ]
+}

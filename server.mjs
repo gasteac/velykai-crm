@@ -103,6 +103,58 @@ async function answer(agent, input) {
     return { answer: content };
   } finally { busy.delete(agent); }
 }
+// Soporte: el servidor local hace de puente con AWS. El navegador nunca ve credenciales.
+const support = {
+  tenant: process.env.SUPPORT_TENANT || 'pintureria-prueba',
+  chatUrl: process.env.SUPPORT_CHAT_URL || 'https://d0fbcrx1lj.execute-api.us-east-1.amazonaws.com/v1/tenants/{tenantId}/chat',
+  origin: process.env.SUPPORT_ORIGIN || 'http://localhost:4181',
+};
+process.env.AWS_REGION ||= 'us-east-1';
+let supportCore;
+async function core() {
+  supportCore ??= import('./soporte/src/core.mjs').catch(() => null);
+  const loaded = await supportCore;
+  if (!loaded) throw err(503, 'Falta instalar el módulo de soporte: ejecutá npm install en la carpeta soporte.');
+  return loaded;
+}
+async function supportCall(work) {
+  try { return await work(); }
+  catch (e) {
+    if (e.status) throw e;
+    if (/Credential|Token|Expired|SSO/i.test(e?.name + ' ' + e?.message)) throw err(503, 'La sesión de AWS venció. Ejecutá aws sso login y reintentá.');
+    throw err(502, 'No se pudo consultar el soporte en AWS.');
+  }
+}
+async function supportChat(input) {
+  const message = text(input.message, 800);
+  if (!message) throw err(400, 'Escribí un mensaje.');
+  if (input.conversationId !== undefined && !/^CV-[0-9A-F]{7}$/.test(input.conversationId)) throw err(400, 'Conversación inválida.');
+  let res;
+  try {
+    res = await fetch(support.chatUrl.replace('{tenantId}', support.tenant), {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: support.origin },
+      body: JSON.stringify({ message, conversationId: input.conversationId }), signal: AbortSignal.timeout(35000),
+    });
+  } catch { throw err(502, 'No se pudo conectar con el agente en AWS.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw err(res.status === 429 ? 429 : 502, data.error || 'El agente no pudo responder.');
+  return { conversationId: data.conversationId, reply: data.reply };
+}
+async function supportTicket(id) {
+  const crm = await core();
+  const ticket = await supportCall(() => crm.getTicket(support.tenant, id));
+  if (!ticket) throw err(404, 'No encontramos ese ticket.');
+  const [customer, conversation] = await supportCall(() => Promise.all([
+    crm.findCustomer(support.tenant, { customerId: ticket.customerId }),
+    ticket.conversationId ? crm.loadConversation(support.tenant, ticket.conversationId) : null,
+  ]));
+  return { ticket, customer: customer && { name: customer.name, email: customer.email }, messages: conversation?.messages ?? [] };
+}
+async function supportUpdate(id, input) {
+  const crm = await core();
+  const comment = input.comment === undefined || input.comment === '' ? undefined : text(input.comment, 1000);
+  return supportCall(() => crm.updateTicket(support.tenant, id, { status: input.status, comment, author: 'operador' }));
+}
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.txt':'text/plain'};
 const publicDir = path.join(root,'public');
 const server = http.createServer(async (req,res) => {
@@ -120,7 +172,12 @@ const server = http.createServer(async (req,res) => {
     const chat = /^\/api\/agents\/(atlas|luma|nexo)\/messages$/.exec(url);
     if (chat && req.method === 'GET') return json(200,history(chat[1]));
     if (chat && req.method === 'POST') return json(200,await answer(chat[1],await body(req)));
-    const file = url === '/' ? 'index.html' : url.slice(1);
+    if (url === '/api/soporte/chat' && req.method === 'POST') return json(200, await supportChat(await body(req)));
+    if (url === '/api/soporte/tickets' && req.method === 'GET') { const crm = await core(); return json(200, await supportCall(() => crm.listTickets(support.tenant))); }
+    const ticket = /^\/api\/soporte\/tickets\/(TK-[0-9A-F]{7})$/.exec(url);
+    if (ticket && req.method === 'GET') return json(200, await supportTicket(ticket[1]));
+    if (ticket && req.method === 'PUT') return json(200, await supportUpdate(ticket[1], await body(req)));
+    const file = url === '/' ?'index.html' : url.slice(1);
     if (req.method !== 'GET' || !/^(assets\/)?[\w.-]+$/.test(file) || !mime[path.extname(file)]) throw err(404,'No encontrado.');
     let contents;
     try { contents = readFileSync(path.join(publicDir,file)); } catch { throw err(404,'No encontrado.'); }

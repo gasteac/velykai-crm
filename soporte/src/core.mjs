@@ -134,6 +134,11 @@ export async function updateTicket(tenantId, ticketId, { status, comment, author
   return strip(Attributes);
 }
 
+export async function getTicket(tenantId, ticketId) {
+  const id = cleanId(ticketId);
+  return id ? strip(await get(tenantId, 'TICKET#' + id)) : null;
+}
+
 export async function listTickets(tenantId, status, limit = 50) {
   const query = { TableName: table, KeyConditionExpression: 'pk = :t AND begins_with(sk, :p)', ExpressionAttributeValues: { ':t': tenantKey(tenantId), ':p': 'TICKET#' } };
   if (status) {

@@ -16,3 +16,46 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 24
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .mobile-brand{display:none}.currency{font-size:.72em;letter-spacing:-.045em}.stat strong{overflow-wrap:anywhere}
 @media(max-width:680px){.mobile-brand{display:block;border-radius:5px}.crumb-home,.crumb-slash{display:none}.top-right{gap:7px}.local{white-space:nowrap}.stat strong{font-size:clamp(19px,5.9vw,28px)}}
+.support-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;margin-top:19px;align-items:start}
+.support-chat{display:flex;flex-direction:column;height:min(700px,calc(100dvh - 200px));min-height:460px;overflow:hidden}
+.support-chat .panel-head{border-bottom:1px solid var(--line)}
+.support-chat .messages{flex:1}
+.support-chat .chat-intro button{font-size:14px}
+.ticket-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ticket-list li+li{border-top:1px solid var(--line)}
+.ticket{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 22px;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer}
+.ticket:hover{background:#fafaf8}
+.ticket:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+.ticket-main{display:grid;gap:3px;min-width:0}
+.ticket-main b{font-size:14px;font-weight:620;overflow-wrap:anywhere}
+.ticket-main small,.ticket-sub{font-size:12px;color:var(--muted)}
+.ticket-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.priority{font-size:11px;font-weight:600;border-radius:20px;padding:3px 8px;border:1px solid var(--line);color:var(--muted)}
+.p-urgente{background:#8b2c2c;border-color:#8b2c2c;color:#fff}
+.p-alta{background:#fbe4e4;border-color:#f1c6c6;color:#8b3a3a}
+.t-abierto{background:#e9edf8;color:#4d638e}
+.t-pendiente{background:#fdf0de;color:#8a5a20}
+.t-resuelto{background:#e4f1e7;color:#396c49}
+.t-cerrado{background:#ececea;color:#585a56}
+.test-data{margin:14px 22px 18px;font-size:13px;color:var(--ink)}
+.test-data summary{font-weight:600;min-height:44px;align-content:center}
+.test-data table{margin-top:8px}
+.test-data td{font-size:13px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.ticket-dialog{width:560px}
+.ticket-body{padding:18px 22px 20px;overflow:auto;max-height:calc(100dvh - 120px)}
+.ticket-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.ticket-facts dt{font-size:11px;color:var(--muted);margin-bottom:4px}
+.ticket-facts dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+.ticket-facts small{color:var(--muted);font-size:12px}
+.ticket-body h3{font-size:15px;font-weight:650;margin:0 0 8px}
+.timeline{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fafaf7}
+.timeline small{font-size:11px;color:var(--muted)}
+.timeline p{font-size:14px;line-height:1.5;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ticket-body .chart-data{margin:0 0 16px;font-size:13px;color:var(--ink)}
+.transcript{max-height:300px;border:1px solid var(--line);border-radius:9px;margin-top:8px}
+#ticket-form label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+#ticket-form textarea{width:100%;border:1px solid #d5d7d0;border-radius:7px;padding:9px 11px;font:inherit;font-size:14px;resize:vertical}
+#ticket-form .form-actions{flex-wrap:wrap}
+@media(max-width:1120px){.support-grid{grid-template-columns:1fr}.support-chat{height:620px}}
+@media(max-width:680px){.support-grid{margin-top:13px;gap:12px}.support-chat{height:calc(100dvh - 150px);min-height:420px}.ticket{padding:12px 13px;flex-direction:column;align-items:flex-start}.ticket-tags{justify-content:flex-start}.test-data{margin:12px 13px 16px}.ticket-facts{grid-template-columns:1fr 1fr}.ticket-body{padding:15px}#ticket-form .form-actions button{flex:1 1 auto}}

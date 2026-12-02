@@ -3,9 +3,9 @@ import {icon, emblem} from './icons.js';
 const esc = value => String(value).replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number = n => n.toLocaleString('es-AR',{maximumFractionDigits:2});
 const money = n => 'US$ ' + number(n);
-const routes = { resumen:['Resumen','grid'], oportunidades:['Oportunidades','deals'], contactos:['Contactos','people'], agentes:['Agentes de IA','spark'] };
+const routes = { resumen:['Resumen','grid'], oportunidades:['Oportunidades','deals'], contactos:['Contactos','people'], agentes:['Agentes de IA','spark'], soporte:['Soporte','message'] };
 function nav(current) {
-  return Object.entries(routes).map(([key,[label,symbol]], i) => `${i===0?'<p class="navlabel">Principal</p>':i===3?'<p class="navlabel">Inteligencia</p>':''}<a href="#${key}" ${current===key?'aria-current="page"':''}>${icon(symbol)}${label}${i===3?'<span class="navcount">3</span>':''}</a>`).join('');
+  return Object.entries(routes).map(([key,[label,symbol]], i) => `${i===0?'<p class="navlabel">Principal</p>':i===3?'<p class="navlabel">Inteligencia</p>':i===4?'<p class="navlabel">Atención</p>':''}<a href="#${key}" ${current===key?'aria-current="page"':''}>${icon(symbol)}${label}${i===3?'<span class="navcount">3</span>':''}</a>`).join('');
 }
 function heading(title,sub,action='',label='') {
   return `<div class="heading"><div><h1>${title}</h1><p>${sub}</p></div>${action?`<button class="primary" data-action="${action}">${icon('plus',17)}${label}</button>`:''}</div>`;
@@ -73,4 +73,41 @@ function records(view,state) {
 function agentPage() {
   return heading('Agentes de IA','Elegí un especialista para conversar sobre los datos de tu CRM.')+`<div class="agent-cards">${Object.entries(agents).map(([id,a])=>`<article class="panel agent-card">${emblem(id)}<h2>${a.name}</h2><b>${a.role}</b><p>${a.topic}</p><button class="secondary" data-action="chat" data-id="${id}">Conversar ${icon('arrow',16)}</button></article>`).join('')}</div>`;
 }
-export {esc, routes, nav, dashboard, records, agentPage, contactRows, dealRows};
+const ticketStates = { abierto:'Abierto', pendiente:'Pendiente', resuelto:'Resuelto', cerrado:'Cerrado' };
+const ticketTypes = { devolucion:'Devolución', reclamo:'Reclamo', consulta:'Consulta', entrega:'Entrega' };
+const when = iso => new Date(iso).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const testData = [
+  ['juancarlos@ejemplo.com','PP-1001','Látex entregado hace 10 días: se puede devolver'],
+  ['juancarlos@ejemplo.com','PP-1002','Esmalte de hace 66 días: fuera de plazo'],
+  ['juancarlos@ejemplo.com','PP-1003','Pedido en camino'],
+  ['marta@ejemplo.com','PP-1004','Preparado a color: no admite devolución'],
+];
+function ticketState(status) { return `<span class="stage t-${esc(status)}"><i></i>${ticketStates[status]??esc(status)}</span>`; }
+function supportBubble(m) { return `<div class="bubble ${m.role==='user'?'user':'assistant'}"><small>${m.role==='user'?'Cliente':'Agente de soporte'}</small><p>${esc(m.text)}</p></div>`; }
+function supportMessages(chat) {
+  const intro = `<div class="chat-intro"><h3>Probá el chat como un cliente</h3><p>Es el mismo agente de Bedrock que iría en el sitio de un comercio. Pedí una devolución con un correo y una orden de prueba.</p><button data-action="support-suggest" data-id="0">Quiero devolver el látex. juancarlos@ejemplo.com, orden PP-1001 ${icon('arrow',14)}</button><button data-action="support-suggest" data-id="1">¿Dónde está mi pedido? juancarlos@ejemplo.com, orden PP-1003 ${icon('arrow',14)}</button></div>`;
+  return (chat.messages.length ? chat.messages.map(supportBubble).join('') : intro) + (chat.pending ? '<p class="working">El agente está consultando el CRM…</p>' : '');
+}
+function ticketRows(tickets) {
+  if (!tickets) return '<p class="empty">Cargando tickets…</p>';
+  if (!tickets.length) return '<p class="empty">Todavía no hay tickets. Pedí una devolución en el chat y va a aparecer acá.</p>';
+  return `<ul class="ticket-list">${tickets.map(t=>`<li><button class="ticket" data-action="ticket" data-id="${esc(t.ticketId)}"><span class="ticket-main"><b>${esc(t.subject)}</b><small>${esc(t.ticketId)} · ${ticketTypes[t.type]??esc(t.type)}${t.orderId?' · '+esc(t.orderId):''} · ${when(t.created)}</small></span><span class="ticket-tags">${ticketState(t.status)}<span class="priority p-${esc(t.priority)}">${esc(t.priority)}</span></span></button></li>`).join('')}</ul>`;
+}
+function supportPage(support) {
+  return heading('Soporte al cliente','Probá el agente de atención y gestioná los tickets que genera. Comercio de prueba: Pinturería Prueba.')+
+  `<div class="support-grid"><section class="panel support-chat" aria-labelledby="support-chat-title"><div class="panel-head"><div><h2 id="support-chat-title">Chat del sitio</h2><p>Lo que ve el cliente en la web del comercio</p></div><button class="secondary" data-action="support-reset">Nueva conversación</button></div>
+  <div class="messages" id="support-messages" role="log" aria-label="Conversación de prueba">${supportMessages(support.chat)}</div>
+  <div class="composer"><p id="support-error" class="error" role="alert">${esc(support.chat.error||'')}</p><form id="support-form"><label class="sr" for="support-question">Mensaje del cliente</label><textarea rows="2" maxlength="800" id="support-question" placeholder="Escribí como si fueras el cliente…" required>${esc(support.chat.draft||'')}</textarea><button class="primary" type="submit" aria-label="Enviar mensaje" ${support.chat.pending?'disabled':''}>${icon('send')}</button></form><small>Amazon Bedrock · Nova 2 Lite · datos en DynamoDB</small></div></section>
+  <section class="panel support-tickets" aria-labelledby="tickets-title"><div class="panel-head"><div><h2 id="tickets-title">Tickets</h2><p>Lo que ve el operador del comercio</p></div><button class="secondary" data-action="support-refresh">Actualizar</button></div><div id="ticket-rows">${ticketRows(support.tickets)}</div>
+  <details class="chart-data test-data"><summary>Datos de prueba (ficticios)</summary><div class="tablewrap"><table><thead><tr><th>Correo</th><th>Orden</th><th>Qué debería pasar</th></tr></thead><tbody>${testData.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section></div>`;
+}
+function ticketDetail({ticket,customer,messages}) {
+  const actions = [['pendiente','Pendiente'],['resuelto','Aprobar y resolver'],['cerrado','Cerrar']].filter(([s])=>s!==ticket.status);
+  return `<div class="dialog-head"><div><h2>${esc(ticket.subject)}</h2><small class="ticket-sub">${esc(ticket.ticketId)} · ${ticketTypes[ticket.type]??esc(ticket.type)} · prioridad ${esc(ticket.priority)}</small></div><button class="iconbtn" data-action="close" aria-label="Cerrar">${icon('close')}</button></div>
+  <div class="ticket-body"><dl class="ticket-facts"><div><dt>Estado</dt><dd>${ticketState(ticket.status)}</dd></div><div><dt>Cliente</dt><dd>${esc(customer?.name??ticket.customerId)}${customer?.email?'<br><small>'+esc(customer.email)+'</small>':''}</dd></div><div><dt>Orden</dt><dd>${esc(ticket.orderId??'Sin orden')}${ticket.sku?'<br><small>'+esc(ticket.sku)+'</small>':''}</dd></div></dl>
+  <h3>Historial</h3><ol class="timeline">${ticket.comments.map(c=>`<li><small>${esc(c.author)} · ${when(c.at)}</small><p>${esc(c.text)}</p></li>`).join('')}</ol>
+  ${messages.length?`<details class="chart-data"><summary>Ver la conversación del chat (${messages.length} mensajes)</summary><div class="messages transcript">${messages.map(supportBubble).join('')}</div></details>`:''}
+  <form id="ticket-form" data-id="${esc(ticket.ticketId)}"><label for="ticket-comment">Comentario del operador</label><textarea id="ticket-comment" name="comment" rows="2" maxlength="1000" placeholder="Opcional"></textarea><p role="alert" class="error" id="ticket-error"></p>
+  <div class="form-actions">${actions.map(([s,l])=>`<button type="submit" name="status" value="${s}" class="${s==='resuelto'?'primary':'secondary'}">${l}</button>`).join('')}<button type="submit" name="status" value="" class="secondary">Solo comentar</button></div></form></div>`;
+}
+export {esc, routes, nav, dashboard, records, agentPage, contactRows, dealRows, supportPage, supportMessages, ticketRows, ticketDetail};
