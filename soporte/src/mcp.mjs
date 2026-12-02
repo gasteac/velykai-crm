@@ -9,7 +9,7 @@ import { ticketStatuses, ticketTypes } from './rules.mjs';
 
 const allowed = (process.env.VELYK_TENANTS || '').split(',').map(value => value.trim()).filter(Boolean);
 const server = new McpServer({ name: 'velyk-crm', version: '0.1.0' });
-const tenant = z.string().regex(/^[a-z0-9-]{2,40}$/).describe('ID del tenant, por ejemplo arandu-pinturas.');
+const tenant = z.string().regex(/^[a-z0-9-]{2,40}$/).describe('ID del tenant, por ejemplo pintureria-prueba.');
 const ok = value => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
 const problem = message => ({ isError: true, content: [{ type: 'text', text: message }] });
 

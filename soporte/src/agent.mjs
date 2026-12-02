@@ -13,7 +13,7 @@ const keepTurns = 10;
 
 const str = description => ({ type: 'string', description });
 const spec = (name, description, properties, required) => ({ toolSpec: { name, description, inputSchema: { json: { type: 'object', properties, required } } } });
-const identity = { email: str('Correo con el que compró el cliente.'), order_id: str('Número de orden que dio el cliente, por ejemplo AR-1001.') };
+const identity = { email: str('Correo con el que compró el cliente.'), order_id: str('Número de orden que dio el cliente, por ejemplo PP-1001.') };
 
 export const toolConfig = { tools: [
   spec('get_customer_context', 'Trae el perfil del cliente, sus compras recientes y tickets abiertos. Requiere correo y un número de orden suyo.', identity, ['email', 'order_id']),
