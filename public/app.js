@@ -1,7 +1,6 @@
 import { agents, stages } from './domain.js';
 import { icon, emblem } from './icons.js';
 import { esc, routes, nav, dashboard, records, agentPage, contactRows, dealRows, supportPage, supportMessages, ticketRows, ticketDetail } from './views.js';
-import { iniciarCredito } from './credit.js';
 const $=s=>document.querySelector(s);
 const dialog=$('#dialog'), box=$('#dialog-content');
 let state, view='resumen', months=6, openAgent=null, formRecord=null, timer;
@@ -204,6 +203,5 @@ dialog.addEventListener('close',()=>{openAgent=null;formRecord=null;});
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();menu(false);render();window.scrollTo(0,0);$('#main').focus();});
 $('#nav').addEventListener('click',e=>{if(e.target.closest('a'))menu(false);});
 $('.menu').innerHTML=icon('menu');
-iniciarCredito();
 render();
 refresh().catch(e=>{$('#main').innerHTML=`<h1>Velyk CRM</h1><p role="alert">${esc(e.message)}</p><button class="secondary" data-action="retry">Reintentar</button>`;});
